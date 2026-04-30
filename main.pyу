@@ -1,0 +1,193 @@
+import tkinter as tk
+from tkinter import messagebox, ttk
+import json
+import os
+
+DATA_FILE = "books.json"
+
+class BookTracker:
+    def __init__(self, root):
+        self.root = root
+        self.root.title("Book Tracker — Трекер прочитанных книг")
+        self.root.geometry("750x550")
+
+        self.books = []
+        self.load_data()
+
+        self.create_widgets()
+        self.refresh_table()
+
+    # ---------- ИНТЕРФЕЙС ----------
+    def create_widgets(self):
+        # Форма добавления
+        form = tk.LabelFrame(self.root, text="Добавить книгу", padx=10, pady=10)
+        form.pack(pady=10, padx=10, fill=tk.X)
+
+        tk.Label(form, text="Название:").grid(row=0, column=0, sticky="w")
+        self.entry_title = tk.Entry(form, width=30)
+        self.entry_title.grid(row=0, column=1, padx=5, pady=2)
+
+        tk.Label(form, text="Автор:").grid(row=1, column=0, sticky="w")
+        self.entry_author = tk.Entry(form, width=30)
+        self.entry_author.grid(row=1, column=1, padx=5, pady=2)
+
+        tk.Label(form, text="Жанр:").grid(row=2, column=0, sticky="w")
+        self.entry_genre = tk.Entry(form, width=30)
+        self.entry_genre.grid(row=2, column=1, padx=5, pady=2)
+
+        tk.Label(form, text="Страниц:").grid(row=3, column=0, sticky="w")
+        self.entry_pages = tk.Entry(form, width=30)
+        self.entry_pages.grid(row=3, column=1, padx=5, pady=2)
+
+        btn_add = tk.Button(form, text="➕ Добавить книгу", command=self.add_book, bg="#4CAF50", fg="white")
+        btn_add.grid(row=4, column=0, columnspan=2, pady=10)
+
+        # Фильтры
+        filter_frame = tk.LabelFrame(self.root, text="Фильтрация", padx=10, pady=10)
+        filter_frame.pack(pady=5, padx=10, fill=tk.X)
+
+        tk.Label(filter_frame, text="Жанр:").grid(row=0, column=0, sticky="w")
+        self.filter_genre = tk.Entry(filter_frame, width=20)
+        self.filter_genre.grid(row=0, column=1, padx=5)
+        self.filter_genre.bind("<KeyRelease>", lambda e: self.refresh_table())
+
+        tk.Label(filter_frame, text="Страниц >").grid(row=0, column=2, sticky="w", padx=(10,0))
+        self.filter_pages = tk.Entry(filter_frame, width=10)
+        self.filter_pages.grid(row=0, column=3, padx=5)
+        self.filter_pages.bind("<KeyRelease>", lambda e: self.refresh_table())
+
+        btn_clear_filters = tk.Button(filter_frame, text="Сбросить фильтры", command=self.clear_filters)
+        btn_clear_filters.grid(row=0, column=4, padx=10)
+
+        # Таблица с книгами
+        table_frame = tk.Frame(self.root)
+        table_frame.pack(fill=tk.BOTH, expand=True, padx=10, pady=5)
+
+        scroll_y = tk.Scrollbar(table_frame)
+        scroll_y.pack(side=tk.RIGHT, fill=tk.Y)
+
+        self.tree = ttk.Treeview(table_frame, columns=("title", "author", "genre", "pages"), show="headings", yscrollcommand=scroll_y.set)
+        self.tree.heading("title", text="Название")
+        self.tree.heading("author", text="Автор")
+        self.tree.heading("genre", text="Жанр")
+        self.tree.heading("pages", text="Страниц")
+        self.tree.column("title", width=200)
+        self.tree.column("author", width=150)
+        self.tree.column("genre", width=120)
+        self.tree.column("pages", width=80)
+        self.tree.pack(fill=tk.BOTH, expand=True)
+        scroll_y.config(command=self.tree.yview)
+
+        # Кнопки управления
+        btn_frame = tk.Frame(self.root)
+        btn_frame.pack(pady=10)
+
+        tk.Button(btn_frame, text="🗑 Удалить выбранную", command=self.delete_book, bg="#f44336", fg="white").pack(side=tk.LEFT, padx=5)
+        tk.Button(btn_frame, text="💾 Сохранить", command=self.save_data, bg="#2196F3", fg="white").pack(side=tk.LEFT, padx=5)
+
+    # ---------- РАБОТА С ДАННЫМИ ----------
+    def load_data(self):
+        if os.path.exists(DATA_FILE):
+            try:
+                with open(DATA_FILE, "r", encoding="utf-8") as f:
+                    self.books = json.load(f)
+            except:
+                self.books = []
+
+    def save_data(self):
+        with open(DATA_FILE, "w", encoding="utf-8") as f:
+            json.dump(self.books, f, ensure_ascii=False, indent=2)
+        messagebox.showinfo("Успех", "Данные сохранены в books.json")
+
+    # ---------- ЛОГИКА ----------
+    def validate_pages(self, pages_str):
+        try:
+            pages = int(pages_str)
+            return pages > 0, pages
+        except:
+            return False, 0
+
+    def add_book(self):
+        title = self.entry_title.get().strip()
+        author = self.entry_author.get().strip()
+        genre = self.entry_genre.get().strip()
+        pages_str = self.entry_pages.get().strip()
+
+        if not title or not author or not genre or not pages_str:
+            messagebox.showwarning("Ошибка", "Заполните все поля")
+            return
+
+        is_valid, pages = self.validate_pages(pages_str)
+        if not is_valid:
+            messagebox.showwarning("Ошибка", "Количество страниц должно быть положительным целым числом")
+            return
+
+        self.books.append({
+            "title": title,
+            "author": author,
+            "genre": genre,
+            "pages": pages
+        })
+        self.save_data()
+        self.clear_form()
+        self.refresh_table()
+
+    def clear_form(self):
+        self.entry_title.delete(0, tk.END)
+        self.entry_author.delete(0, tk.END)
+        self.entry_genre.delete(0, tk.END)
+        self.entry_pages.delete(0, tk.END)
+
+    def delete_book(self):
+        selected = self.tree.selection()
+        if not selected:
+            messagebox.showwarning("Ошибка", "Выберите книгу для удаления")
+            return
+        item = selected[0]
+        values = self.tree.item(item, "values")
+        title = values[0]
+        author = values[1]
+
+        for i, book in enumerate(self.books):
+            if book["title"] == title and book["author"] == author:
+                del self.books[i]
+                break
+        self.save_data()
+        self.refresh_table()
+
+    def get_filtered_books(self):
+        genre_filter = self.filter_genre.get().strip().lower()
+        pages_filter = self.filter_pages.get().strip()
+
+        filtered = self.books[:]
+
+        if genre_filter:
+            filtered = [b for b in filtered if genre_filter in b["genre"].lower()]
+
+        if pages_filter:
+            try:
+                min_pages = int(pages_filter)
+                filtered = [b for b in filtered if b["pages"] > min_pages]
+            except:
+                pass
+
+        return filtered
+
+    def refresh_table(self):
+        for row in self.tree.get_children():
+            self.tree.delete(row)
+
+        for book in self.get_filtered_books():
+            self.tree.insert("", tk.END, values=(book["title"], book["author"], book["genre"], book["pages"]))
+
+    def clear_filters(self):
+        self.filter_genre.delete(0, tk.END)
+        self.filter_pages.delete(0, tk.END)
+        self.refresh_table()
+
+
+# ---------- ЗАПУСК ----------
+if __name__ == "__main__":
+    root = tk.Tk()
+    app = BookTracker(root)
+    root.mainloop()
